@@ -46,3 +46,6 @@ UPDATE ও DELETE চালানোর আগে সবসময় WHERE শ�
 
 
 এই মডিউল শেষ করলে আপনি শুধু data আনতে নয়, একাধিক table জুড়ে ডেটা নিয়ন্ত্রণ করতেও পারবেন। ধাপে ধাপে এগোন, প্র্যাকটিস চালিয়ে যান। আপনারা পারবেন!
+
+
+Practice Task: https://github.com/Apollo-Level2-Web-Dev/PostgreSQL-b7-module15-practice-tasks
