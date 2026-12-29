@@ -5,6 +5,9 @@
 	"main": "server.js",
 	"scripts": {
 		"dev": "tsx watch src/server.ts",
+		"dg": "drizzle-kit generate",
+		"dm": "drizzle-kit migrate",
+		"ds": "drizzle-kit studio",
 		"check": "biome check",
 		"check:write": "biome check --write",
 		"lint": "biome lint",
