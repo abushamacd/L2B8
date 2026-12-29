@@ -1,6 +1,6 @@
 import { db } from "./db";
 
-export const bootstrap = async () => {
+export const main = async () => {
 	try {
 		const result = await db.execute<{ now: Date }>("Select now()");
 		console.log("Database connection successfully!");
@@ -12,5 +12,3 @@ export const bootstrap = async () => {
 		await db.$client.end();
 	}
 };
-
-bootstrap();
