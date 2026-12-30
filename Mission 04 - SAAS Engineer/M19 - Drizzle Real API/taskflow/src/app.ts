@@ -1,6 +1,7 @@
 import cookieParser from "cookie-parser";
 import cors from "cors";
 import express, { type Request, type Response } from "express";
+import { userRoutes } from "./modules/user/user.routes";
 
 export const app = express();
 
@@ -13,6 +14,8 @@ app.use(cors(corsOptions));
 app.use(cookieParser());
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
+
+app.use("/api/users", userRoutes);
 
 app.get("/", (_req: Request, res: Response) => {
 	res.status(200).json({
