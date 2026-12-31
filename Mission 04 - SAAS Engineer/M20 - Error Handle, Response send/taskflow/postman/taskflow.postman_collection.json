@@ -1,0 +1,1344 @@
+{
+	"info": {
+		"_postman_id": "a7f3e4c2-8b91-4d2e-9c1a-7e3f5b2d4a01",
+		"name": "Taskflow API",
+		"description": "Postman Collection (v2.1.0) for the **Taskflow** REST API (`express@5`, `drizzle-orm`, `zod@4`).\n\n### Setup\n1. Import `postman/taskflow.postman_collection.json` and `postman/taskflow.local.postman_environment.json`.\n2. Select the **Taskflow — Local** environment (defaults `baseUrl` to `http://localhost:9000`, matching `src/config/env.ts`; update `baseUrl` if your `.env` overrides `PORT`, e.g. `http://localhost:6000`).\n3. Start the API locally with `bun run dev`.\n\n### Response Envelope\nUser endpoints use `sendResponse` and return:\n```json\n{\n  \"success\": true,\n  \"message\": \"...\",\n  \"data\": {}\n}\n```\n\n### Folder Structure\n- **Health** — Root health endpoint (`GET /`)\n- **Users** — Full CRUD lifecycle (`POST /api/users`, `GET /api/users`, `GET /api/users/:id`, `PATCH /api/users/:id`, `DELETE /api/users/:id`) with automatic `userId` and `userEmail` variable chaining.\n- **Error & Edge Cases** — Self-contained `400` validation, `409` duplicate email, `404` not found, malformed JSON, and unknown route checks.",
+		"schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+	},
+	"variable": [
+		{
+			"key": "baseUrl",
+			"value": "http://localhost:9000",
+			"type": "string"
+		},
+		{
+			"key": "userId",
+			"value": "1",
+			"type": "string"
+		},
+		{
+			"key": "userEmail",
+			"value": "john.doe@example.com",
+			"type": "string"
+		}
+	],
+	"event": [
+		{
+			"listen": "test",
+			"script": {
+				"type": "text/javascript",
+				"exec": [
+					"pm.test('Response Content-Type is application/json', function () {",
+					"  const contentType = pm.response.headers.get('Content-Type') || '';",
+					"  pm.expect(contentType).to.include('application/json');",
+					"});",
+					"",
+					"pm.test('Response time is below 2000ms', function () {",
+					"  pm.expect(pm.response.responseTime).to.be.below(2000);",
+					"});"
+				]
+			}
+		}
+	],
+	"item": [
+		{
+			"name": "Health",
+			"description": "Service health and root endpoint checks.",
+			"item": [
+				{
+					"name": "Root Health Check",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Status code is 200', function () {",
+									"  pm.response.to.have.status(200);",
+									"});",
+									"",
+									"pm.test('Returns expected root payload', function () {",
+									"  const json = pm.response.json();",
+									"  pm.expect(json.success).to.eql(true);",
+									"  pm.expect(json.message).to.eql('This is root route');",
+									"  pm.expect(json.author).to.eql('PH');",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "GET",
+						"header": [
+							{
+								"key": "Accept",
+								"value": "application/json",
+								"type": "text"
+							}
+						],
+						"url": {
+							"raw": "{{baseUrl}}/",
+							"host": ["{{baseUrl}}"],
+							"path": [""]
+						},
+						"description": "Verifies the Express server is running and reachable."
+					},
+					"response": [
+						{
+							"name": "200 OK",
+							"originalRequest": {
+								"method": "GET",
+								"header": [
+									{
+										"key": "Accept",
+										"value": "application/json",
+										"type": "text"
+									}
+								],
+								"url": {
+									"raw": "{{baseUrl}}/",
+									"host": ["{{baseUrl}}"],
+									"path": [""]
+								}
+							},
+							"status": "OK",
+							"code": 200,
+							"_postman_previewlanguage": "json",
+							"header": [
+								{
+									"key": "Content-Type",
+									"value": "application/json; charset=utf-8"
+								}
+							],
+							"body": "{\n  \"success\": true,\n  \"message\": \"This is root route\",\n  \"author\": \"PH\"\n}"
+						}
+					]
+				}
+			]
+		},
+		{
+			"name": "Users",
+			"description": "User CRUD endpoints (`/api/users`). Run top-to-bottom in Collection Runner: **Create User** populates `userId` and `userEmail` for subsequent requests, and **Delete User** cleans up the created record.",
+			"item": [
+				{
+					"name": "Create User",
+					"event": [
+						{
+							"listen": "prerequest",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"const uniqueEmail = `john.doe+${Date.now()}@example.com`;",
+									"pm.collectionVariables.set('userEmail', uniqueEmail);"
+								]
+							}
+						},
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Status code is 201', function () {",
+									"  pm.response.to.have.status(201);",
+									"});",
+									"",
+									"pm.test('User created with trimmed name and lowercased email', function () {",
+									"  const json = pm.response.json();",
+									"  const expectedEmail = (pm.collectionVariables.get('userEmail') || '').toLowerCase();",
+									"  pm.expect(json.success).to.eql(true);",
+									"  pm.expect(json.message).to.eql('User created successfully');",
+									"  pm.expect(json.data).to.be.an('object');",
+									"  pm.expect(json.data.id).to.be.a('number');",
+									"  pm.expect(json.data.name).to.eql('John Doe');",
+									"  pm.expect(json.data.age).to.eql(30);",
+									"  pm.expect(json.data.email).to.eql(expectedEmail);",
+									"  pm.collectionVariables.set('userId', String(json.data.id));",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Accept",
+								"value": "application/json",
+								"type": "text"
+							},
+							{
+								"key": "Content-Type",
+								"value": "application/json",
+								"type": "text"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"name\": \"  John Doe  \",\n  \"age\": 30,\n  \"email\": \"{{userEmail}}\"\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						},
+						"url": {
+							"raw": "{{baseUrl}}/api/users",
+							"host": ["{{baseUrl}}"],
+							"path": ["api", "users"]
+						},
+						"description": "Creates a new user. Validates body with `createUserSchema` (trims `name`, requires whole `age >= 0`, lowercases `email`) and stores the created `id` in `userId`."
+					},
+					"response": [
+						{
+							"name": "201 Created",
+							"originalRequest": {
+								"method": "POST",
+								"header": [
+									{
+										"key": "Accept",
+										"value": "application/json",
+										"type": "text"
+									},
+									{
+										"key": "Content-Type",
+										"value": "application/json",
+										"type": "text"
+									}
+								],
+								"body": {
+									"mode": "raw",
+									"raw": "{\n  \"name\": \"  John Doe  \",\n  \"age\": 30,\n  \"email\": \"john.doe@example.com\"\n}",
+									"options": {
+										"raw": {
+											"language": "json"
+										}
+									}
+								},
+								"url": {
+									"raw": "{{baseUrl}}/api/users",
+									"host": ["{{baseUrl}}"],
+									"path": ["api", "users"]
+								}
+							},
+							"status": "Created",
+							"code": 201,
+							"_postman_previewlanguage": "json",
+							"header": [
+								{
+									"key": "Content-Type",
+									"value": "application/json; charset=utf-8"
+								}
+							],
+							"body": "{\n  \"success\": true,\n  \"message\": \"User created successfully\",\n  \"data\": {\n    \"id\": 1,\n    \"name\": \"John Doe\",\n    \"age\": 30,\n    \"email\": \"john.doe@example.com\"\n  }\n}"
+						},
+						{
+							"name": "400 Validation Error",
+							"originalRequest": {
+								"method": "POST",
+								"header": [
+									{
+										"key": "Accept",
+										"value": "application/json",
+										"type": "text"
+									},
+									{
+										"key": "Content-Type",
+										"value": "application/json",
+										"type": "text"
+									}
+								],
+								"body": {
+									"mode": "raw",
+									"raw": "{\n  \"name\": \"\",\n  \"age\": \"thirty\",\n  \"email\": \"not-an-email\"\n}",
+									"options": {
+										"raw": {
+											"language": "json"
+										}
+									}
+								},
+								"url": {
+									"raw": "{{baseUrl}}/api/users",
+									"host": ["{{baseUrl}}"],
+									"path": ["api", "users"]
+								}
+							},
+							"status": "Bad Request",
+							"code": 400,
+							"_postman_previewlanguage": "json",
+							"header": [
+								{
+									"key": "Content-Type",
+									"value": "application/json; charset=utf-8"
+								}
+							],
+							"body": "{\n  \"success\": false,\n  \"message\": \"name must be text, 1–255 characters\",\n  \"error\": {\n    \"formErrors\": [],\n    \"fieldErrors\": {\n      \"name\": [\"name must be text, 1–255 characters\"],\n      \"age\": [\"age must be a whole number, 0 or more\"],\n      \"email\": [\"email is not valid\"]\n    }\n  }\n}"
+						},
+						{
+							"name": "409 Email Already In Use",
+							"originalRequest": {
+								"method": "POST",
+								"header": [
+									{
+										"key": "Accept",
+										"value": "application/json",
+										"type": "text"
+									},
+									{
+										"key": "Content-Type",
+										"value": "application/json",
+										"type": "text"
+									}
+								],
+								"body": {
+									"mode": "raw",
+									"raw": "{\n  \"name\": \"John Doe\",\n  \"age\": 30,\n  \"email\": \"john.doe@example.com\"\n}",
+									"options": {
+										"raw": {
+											"language": "json"
+										}
+									}
+								},
+								"url": {
+									"raw": "{{baseUrl}}/api/users",
+									"host": ["{{baseUrl}}"],
+									"path": ["api", "users"]
+								}
+							},
+							"status": "Conflict",
+							"code": 409,
+							"_postman_previewlanguage": "json",
+							"header": [
+								{
+									"key": "Content-Type",
+									"value": "application/json; charset=utf-8"
+								}
+							],
+							"body": "{\n  \"success\": false,\n  \"message\": \"Email already in use\"\n}"
+						}
+					]
+				},
+				{
+					"name": "Get All Users",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Status code is 200', function () {",
+									"  pm.response.to.have.status(200);",
+									"});",
+									"",
+									"pm.test('Returns array of users containing created userId', function () {",
+									"  const json = pm.response.json();",
+									"  pm.expect(json.success).to.eql(true);",
+									"  pm.expect(json.message).to.eql('Users retrieved successfully');",
+									"  pm.expect(json.data).to.be.an('array');",
+									"  const userId = Number(pm.collectionVariables.get('userId'));",
+									"  if (userId) {",
+									"    const found = json.data.some((u) => u.id === userId);",
+									"    pm.expect(found).to.eql(true);",
+									"  }",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "GET",
+						"header": [
+							{
+								"key": "Accept",
+								"value": "application/json",
+								"type": "text"
+							}
+						],
+						"url": {
+							"raw": "{{baseUrl}}/api/users",
+							"host": ["{{baseUrl}}"],
+							"path": ["api", "users"]
+						},
+						"description": "Retrieves all users from the database."
+					},
+					"response": [
+						{
+							"name": "200 OK",
+							"originalRequest": {
+								"method": "GET",
+								"header": [
+									{
+										"key": "Accept",
+										"value": "application/json",
+										"type": "text"
+									}
+								],
+								"url": {
+									"raw": "{{baseUrl}}/api/users",
+									"host": ["{{baseUrl}}"],
+									"path": ["api", "users"]
+								}
+							},
+							"status": "OK",
+							"code": 200,
+							"_postman_previewlanguage": "json",
+							"header": [
+								{
+									"key": "Content-Type",
+									"value": "application/json; charset=utf-8"
+								}
+							],
+							"body": "{\n  \"success\": true,\n  \"message\": \"Users retrieved successfully\",\n  \"data\": [\n    {\n      \"id\": 1,\n      \"name\": \"John Doe\",\n      \"age\": 30,\n      \"email\": \"john.doe@example.com\"\n    }\n  ]\n}"
+						}
+					]
+				},
+				{
+					"name": "Get User by ID",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Status code is 200', function () {",
+									"  pm.response.to.have.status(200);",
+									"});",
+									"",
+									"pm.test('Returns matching user record', function () {",
+									"  const json = pm.response.json();",
+									"  const expectedId = Number(pm.collectionVariables.get('userId'));",
+									"  pm.expect(json.success).to.eql(true);",
+									"  pm.expect(json.message).to.eql('User retrieved successfully');",
+									"  pm.expect(json.data).to.be.an('object');",
+									"  pm.expect(json.data.id).to.eql(expectedId);",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "GET",
+						"header": [
+							{
+								"key": "Accept",
+								"value": "application/json",
+								"type": "text"
+							}
+						],
+						"url": {
+							"raw": "{{baseUrl}}/api/users/:id",
+							"host": ["{{baseUrl}}"],
+							"path": ["api", "users", ":id"],
+							"variable": [
+								{
+									"key": "id",
+									"value": "{{userId}}",
+									"description": "Numeric user ID"
+								}
+							]
+						},
+						"description": "Retrieves a single user by `:id`."
+					},
+					"response": [
+						{
+							"name": "200 OK",
+							"originalRequest": {
+								"method": "GET",
+								"header": [
+									{
+										"key": "Accept",
+										"value": "application/json",
+										"type": "text"
+									}
+								],
+								"url": {
+									"raw": "{{baseUrl}}/api/users/:id",
+									"host": ["{{baseUrl}}"],
+									"path": ["api", "users", ":id"],
+									"variable": [
+										{
+											"key": "id",
+											"value": "1"
+										}
+									]
+								}
+							},
+							"status": "OK",
+							"code": 200,
+							"_postman_previewlanguage": "json",
+							"header": [
+								{
+									"key": "Content-Type",
+									"value": "application/json; charset=utf-8"
+								}
+							],
+							"body": "{\n  \"success\": true,\n  \"message\": \"User retrieved successfully\",\n  \"data\": {\n    \"id\": 1,\n    \"name\": \"John Doe\",\n    \"age\": 30,\n    \"email\": \"john.doe@example.com\"\n  }\n}"
+						},
+						{
+							"name": "404 User Not Found",
+							"originalRequest": {
+								"method": "GET",
+								"header": [
+									{
+										"key": "Accept",
+										"value": "application/json",
+										"type": "text"
+									}
+								],
+								"url": {
+									"raw": "{{baseUrl}}/api/users/:id",
+									"host": ["{{baseUrl}}"],
+									"path": ["api", "users", ":id"],
+									"variable": [
+										{
+											"key": "id",
+											"value": "999999"
+										}
+									]
+								}
+							},
+							"status": "Not Found",
+							"code": 404,
+							"_postman_previewlanguage": "json",
+							"header": [
+								{
+									"key": "Content-Type",
+									"value": "application/json; charset=utf-8"
+								}
+							],
+							"body": "{\n  \"success\": false,\n  \"message\": \"User not found\"\n}"
+						}
+					]
+				},
+				{
+					"name": "Update User",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Status code is 200', function () {",
+									"  pm.response.to.have.status(200);",
+									"});",
+									"",
+									"pm.test('User age updated to 31', function () {",
+									"  const json = pm.response.json();",
+									"  pm.expect(json.success).to.eql(true);",
+									"  pm.expect(json.message).to.eql('User updated successfully');",
+									"  pm.expect(json.data).to.be.an('object');",
+									"  pm.expect(json.data.age).to.eql(31);",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "PATCH",
+						"header": [
+							{
+								"key": "Accept",
+								"value": "application/json",
+								"type": "text"
+							},
+							{
+								"key": "Content-Type",
+								"value": "application/json",
+								"type": "text"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"age\": 31\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						},
+						"url": {
+							"raw": "{{baseUrl}}/api/users/:id",
+							"host": ["{{baseUrl}}"],
+							"path": ["api", "users", ":id"],
+							"variable": [
+								{
+									"key": "id",
+									"value": "{{userId}}",
+									"description": "Numeric user ID"
+								}
+							]
+						},
+						"description": "Partially updates a user by `:id`. Validated with `updateUserSchema` (at least one field required; rejects explicit `undefined`)."
+					},
+					"response": [
+						{
+							"name": "200 OK",
+							"originalRequest": {
+								"method": "PATCH",
+								"header": [
+									{
+										"key": "Accept",
+										"value": "application/json",
+										"type": "text"
+									},
+									{
+										"key": "Content-Type",
+										"value": "application/json",
+										"type": "text"
+									}
+								],
+								"body": {
+									"mode": "raw",
+									"raw": "{\n  \"age\": 31\n}",
+									"options": {
+										"raw": {
+											"language": "json"
+										}
+									}
+								},
+								"url": {
+									"raw": "{{baseUrl}}/api/users/:id",
+									"host": ["{{baseUrl}}"],
+									"path": ["api", "users", ":id"],
+									"variable": [
+										{
+											"key": "id",
+											"value": "1"
+										}
+									]
+								}
+							},
+							"status": "OK",
+							"code": 200,
+							"_postman_previewlanguage": "json",
+							"header": [
+								{
+									"key": "Content-Type",
+									"value": "application/json; charset=utf-8"
+								}
+							],
+							"body": "{\n  \"success\": true,\n  \"message\": \"User updated successfully\",\n  \"data\": {\n    \"id\": 1,\n    \"name\": \"John Doe\",\n    \"age\": 31,\n    \"email\": \"john.doe@example.com\"\n  }\n}"
+						},
+						{
+							"name": "400 Empty Update Body",
+							"originalRequest": {
+								"method": "PATCH",
+								"header": [
+									{
+										"key": "Accept",
+										"value": "application/json",
+										"type": "text"
+									},
+									{
+										"key": "Content-Type",
+										"value": "application/json",
+										"type": "text"
+									}
+								],
+								"body": {
+									"mode": "raw",
+									"raw": "{}",
+									"options": {
+										"raw": {
+											"language": "json"
+										}
+									}
+								},
+								"url": {
+									"raw": "{{baseUrl}}/api/users/:id",
+									"host": ["{{baseUrl}}"],
+									"path": ["api", "users", ":id"],
+									"variable": [
+										{
+											"key": "id",
+											"value": "1"
+										}
+									]
+								}
+							},
+							"status": "Bad Request",
+							"code": 400,
+							"_postman_previewlanguage": "json",
+							"header": [
+								{
+									"key": "Content-Type",
+									"value": "application/json; charset=utf-8"
+								}
+							],
+							"body": "{\n  \"success\": false,\n  \"message\": \"Send at least one field to update\",\n  \"error\": {\n    \"formErrors\": [\"Send at least one field to update\"],\n    \"fieldErrors\": {}\n  }\n}"
+						},
+						{
+							"name": "404 User Not Found",
+							"originalRequest": {
+								"method": "PATCH",
+								"header": [
+									{
+										"key": "Accept",
+										"value": "application/json",
+										"type": "text"
+									},
+									{
+										"key": "Content-Type",
+										"value": "application/json",
+										"type": "text"
+									}
+								],
+								"body": {
+									"mode": "raw",
+									"raw": "{\n  \"age\": 31\n}",
+									"options": {
+										"raw": {
+											"language": "json"
+										}
+									}
+								},
+								"url": {
+									"raw": "{{baseUrl}}/api/users/:id",
+									"host": ["{{baseUrl}}"],
+									"path": ["api", "users", ":id"],
+									"variable": [
+										{
+											"key": "id",
+											"value": "999999"
+										}
+									]
+								}
+							},
+							"status": "Not Found",
+							"code": 404,
+							"_postman_previewlanguage": "json",
+							"header": [
+								{
+									"key": "Content-Type",
+									"value": "application/json; charset=utf-8"
+								}
+							],
+							"body": "{\n  \"success\": false,\n  \"message\": \"User not found\"\n}"
+						},
+						{
+							"name": "409 Email Already In Use",
+							"originalRequest": {
+								"method": "PATCH",
+								"header": [
+									{
+										"key": "Accept",
+										"value": "application/json",
+										"type": "text"
+									},
+									{
+										"key": "Content-Type",
+										"value": "application/json",
+										"type": "text"
+									}
+								],
+								"body": {
+									"mode": "raw",
+									"raw": "{\n  \"email\": \"existing@example.com\"\n}",
+									"options": {
+										"raw": {
+											"language": "json"
+										}
+									}
+								},
+								"url": {
+									"raw": "{{baseUrl}}/api/users/:id",
+									"host": ["{{baseUrl}}"],
+									"path": ["api", "users", ":id"],
+									"variable": [
+										{
+											"key": "id",
+											"value": "1"
+										}
+									]
+								}
+							},
+							"status": "Conflict",
+							"code": 409,
+							"_postman_previewlanguage": "json",
+							"header": [
+								{
+									"key": "Content-Type",
+									"value": "application/json; charset=utf-8"
+								}
+							],
+							"body": "{\n  \"success\": false,\n  \"message\": \"Email already in use\"\n}"
+						}
+					]
+				},
+				{
+					"name": "Delete User",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Status code is 200', function () {",
+									"  pm.response.to.have.status(200);",
+									"});",
+									"",
+									"pm.test('Returns deleted user record', function () {",
+									"  const json = pm.response.json();",
+									"  const expectedId = Number(pm.collectionVariables.get('userId'));",
+									"  pm.expect(json.success).to.eql(true);",
+									"  pm.expect(json.message).to.eql('User deleted successfully');",
+									"  pm.expect(json.data).to.be.an('object');",
+									"  pm.expect(json.data.id).to.eql(expectedId);",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "DELETE",
+						"header": [
+							{
+								"key": "Accept",
+								"value": "application/json",
+								"type": "text"
+							}
+						],
+						"url": {
+							"raw": "{{baseUrl}}/api/users/:id",
+							"host": ["{{baseUrl}}"],
+							"path": ["api", "users", ":id"],
+							"variable": [
+								{
+									"key": "id",
+									"value": "{{userId}}",
+									"description": "Numeric user ID"
+								}
+							]
+						},
+						"description": "Deletes a user by `:id` and returns the deleted row."
+					},
+					"response": [
+						{
+							"name": "200 OK",
+							"originalRequest": {
+								"method": "DELETE",
+								"header": [
+									{
+										"key": "Accept",
+										"value": "application/json",
+										"type": "text"
+									}
+								],
+								"url": {
+									"raw": "{{baseUrl}}/api/users/:id",
+									"host": ["{{baseUrl}}"],
+									"path": ["api", "users", ":id"],
+									"variable": [
+										{
+											"key": "id",
+											"value": "1"
+										}
+									]
+								}
+							},
+							"status": "OK",
+							"code": 200,
+							"_postman_previewlanguage": "json",
+							"header": [
+								{
+									"key": "Content-Type",
+									"value": "application/json; charset=utf-8"
+								}
+							],
+							"body": "{\n  \"success\": true,\n  \"message\": \"User deleted successfully\",\n  \"data\": {\n    \"id\": 1,\n    \"name\": \"John Doe\",\n    \"age\": 31,\n    \"email\": \"john.doe@example.com\"\n  }\n}"
+						},
+						{
+							"name": "404 User Not Found",
+							"originalRequest": {
+								"method": "DELETE",
+								"header": [
+									{
+										"key": "Accept",
+										"value": "application/json",
+										"type": "text"
+									}
+								],
+								"url": {
+									"raw": "{{baseUrl}}/api/users/:id",
+									"host": ["{{baseUrl}}"],
+									"path": ["api", "users", ":id"],
+									"variable": [
+										{
+											"key": "id",
+											"value": "999999"
+										}
+									]
+								}
+							},
+							"status": "Not Found",
+							"code": 404,
+							"_postman_previewlanguage": "json",
+							"header": [
+								{
+									"key": "Content-Type",
+									"value": "application/json; charset=utf-8"
+								}
+							],
+							"body": "{\n  \"success\": false,\n  \"message\": \"User not found\"\n}"
+						}
+					]
+				}
+			]
+		},
+		{
+			"name": "Error & Edge Cases",
+			"description": "Self-contained negative tests for `validateRequest`, `userService` conflict/not-found rules, `globalErrorHandler`, and the 404 route fallback.",
+			"item": [
+				{
+					"name": "Create User — Validation Error (400)",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Status code is 400', function () {",
+									"  pm.response.to.have.status(400);",
+									"});",
+									"",
+									"pm.test('Returns flattened Zod fieldErrors for name, age, and email', function () {",
+									"  const json = pm.response.json();",
+									"  pm.expect(json.success).to.eql(false);",
+									"  pm.expect(json.error).to.be.an('object');",
+									"  pm.expect(json.error.fieldErrors).to.be.an('object');",
+									"  pm.expect(json.error.fieldErrors.name).to.be.an('array').that.is.not.empty;",
+									"  pm.expect(json.error.fieldErrors.age).to.be.an('array').that.is.not.empty;",
+									"  pm.expect(json.error.fieldErrors.email).to.be.an('array').that.is.not.empty;",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Accept",
+								"value": "application/json",
+								"type": "text"
+							},
+							{
+								"key": "Content-Type",
+								"value": "application/json",
+								"type": "text"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"name\": \"\",\n  \"age\": \"thirty\",\n  \"email\": \"not-an-email\"\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						},
+						"url": {
+							"raw": "{{baseUrl}}/api/users",
+							"host": ["{{baseUrl}}"],
+							"path": ["api", "users"]
+						},
+						"description": "Verifies Zod validation rejects empty `name`, non-integer `age`, and malformed `email` with `400` and `error.fieldErrors`."
+					},
+					"response": []
+				},
+				{
+					"name": "Create User — Duplicate Email (409)",
+					"event": [
+						{
+							"listen": "prerequest",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"const baseUrl = pm.environment.get('baseUrl') || pm.collectionVariables.get('baseUrl');",
+									"const conflictEmail = `conflict+${Date.now()}@example.com`;",
+									"pm.collectionVariables.set('conflictEmail', conflictEmail);",
+									"",
+									"pm.sendRequest({",
+									"  url: `${baseUrl}/api/users`,",
+									"  method: 'POST',",
+									"  header: { 'Content-Type': 'application/json' },",
+									"  body: {",
+									"    mode: 'raw',",
+									"    raw: JSON.stringify({ name: 'Seed Conflict User', age: 25, email: conflictEmail })",
+									"  }",
+									"}, function (err, res) {",
+									"  if (!err && res && res.code === 201) {",
+									"    const body = res.json();",
+									"    if (body && body.data && body.data.id) {",
+									"      pm.collectionVariables.set('conflictUserId', String(body.data.id));",
+									"    }",
+									"  }",
+									"});"
+								]
+							}
+						},
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Status code is 409', function () {",
+									"  pm.response.to.have.status(409);",
+									"});",
+									"",
+									"pm.test('Returns Email already in use error', function () {",
+									"  const json = pm.response.json();",
+									"  pm.expect(json.success).to.eql(false);",
+									"  pm.expect(json.message).to.eql('Email already in use');",
+									"});",
+									"",
+									"const baseUrl = pm.environment.get('baseUrl') || pm.collectionVariables.get('baseUrl');",
+									"const conflictUserId = pm.collectionVariables.get('conflictUserId');",
+									"if (conflictUserId) {",
+									"  pm.sendRequest({",
+									"    url: `${baseUrl}/api/users/${conflictUserId}`,",
+									"    method: 'DELETE'",
+									"  }, function () {",
+									"    pm.collectionVariables.unset('conflictUserId');",
+									"    pm.collectionVariables.unset('conflictEmail');",
+									"  });",
+									"}"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Accept",
+								"value": "application/json",
+								"type": "text"
+							},
+							{
+								"key": "Content-Type",
+								"value": "application/json",
+								"type": "text"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"name\": \"Duplicate User\",\n  \"age\": 25,\n  \"email\": \"{{conflictEmail}}\"\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						},
+						"url": {
+							"raw": "{{baseUrl}}/api/users",
+							"host": ["{{baseUrl}}"],
+							"path": ["api", "users"]
+						},
+						"description": "Pre-request creates a temporary user, this request attempts to reuse its email (expecting `409`), and the test script deletes the temporary user afterward."
+					},
+					"response": []
+				},
+				{
+					"name": "Update User — Empty Body (400)",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Status code is 400', function () {",
+									"  pm.response.to.have.status(400);",
+									"});",
+									"",
+									"pm.test('Rejects empty update payload', function () {",
+									"  const json = pm.response.json();",
+									"  pm.expect(json.success).to.eql(false);",
+									"  pm.expect(json.message).to.eql('Send at least one field to update');",
+									"  pm.expect(json.error.formErrors).to.include('Send at least one field to update');",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "PATCH",
+						"header": [
+							{
+								"key": "Accept",
+								"value": "application/json",
+								"type": "text"
+							},
+							{
+								"key": "Content-Type",
+								"value": "application/json",
+								"type": "text"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						},
+						"url": {
+							"raw": "{{baseUrl}}/api/users/:id",
+							"host": ["{{baseUrl}}"],
+							"path": ["api", "users", ":id"],
+							"variable": [
+								{
+									"key": "id",
+									"value": "1"
+								}
+							]
+						},
+						"description": "Verifies `updateUserSchema` rejects `{}` with `400` before hitting the controller or database."
+					},
+					"response": []
+				},
+				{
+					"name": "Malformed JSON Body (400)",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Status code is 400', function () {",
+									"  pm.response.to.have.status(400);",
+									"});",
+									"",
+									"pm.test('globalErrorHandler preserves 400 from express.json()', function () {",
+									"  const json = pm.response.json();",
+									"  pm.expect(json.success).to.eql(false);",
+									"  pm.expect(json.message).to.be.a('string').and.not.be.empty;",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Accept",
+								"value": "application/json",
+								"type": "text"
+							},
+							{
+								"key": "Content-Type",
+								"value": "application/json",
+								"type": "text"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{invalid json",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						},
+						"url": {
+							"raw": "{{baseUrl}}/api/users",
+							"host": ["{{baseUrl}}"],
+							"path": ["api", "users"]
+						},
+						"description": "Sends invalid JSON to verify `globalErrorHandler` preserves `express.json()`'s `400` status code."
+					},
+					"response": []
+				},
+				{
+					"name": "Get User — Not Found (404)",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Status code is 404', function () {",
+									"  pm.response.to.have.status(404);",
+									"});",
+									"",
+									"pm.test('Returns User not found', function () {",
+									"  const json = pm.response.json();",
+									"  pm.expect(json.success).to.eql(false);",
+									"  pm.expect(json.message).to.eql('User not found');",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "GET",
+						"header": [
+							{
+								"key": "Accept",
+								"value": "application/json",
+								"type": "text"
+							}
+						],
+						"url": {
+							"raw": "{{baseUrl}}/api/users/:id",
+							"host": ["{{baseUrl}}"],
+							"path": ["api", "users", ":id"],
+							"variable": [
+								{
+									"key": "id",
+									"value": "999999"
+								}
+							]
+						},
+						"description": "Requests a non-existent user ID and expects `404`."
+					},
+					"response": []
+				},
+				{
+					"name": "Update User — Not Found (404)",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Status code is 404', function () {",
+									"  pm.response.to.have.status(404);",
+									"});",
+									"",
+									"pm.test('Returns User not found', function () {",
+									"  const json = pm.response.json();",
+									"  pm.expect(json.success).to.eql(false);",
+									"  pm.expect(json.message).to.eql('User not found');",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "PATCH",
+						"header": [
+							{
+								"key": "Accept",
+								"value": "application/json",
+								"type": "text"
+							},
+							{
+								"key": "Content-Type",
+								"value": "application/json",
+								"type": "text"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"age\": 25\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						},
+						"url": {
+							"raw": "{{baseUrl}}/api/users/:id",
+							"host": ["{{baseUrl}}"],
+							"path": ["api", "users", ":id"],
+							"variable": [
+								{
+									"key": "id",
+									"value": "999999"
+								}
+							]
+						},
+						"description": "Attempts to update a non-existent user ID and expects `404`."
+					},
+					"response": []
+				},
+				{
+					"name": "Delete User — Not Found (404)",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Status code is 404', function () {",
+									"  pm.response.to.have.status(404);",
+									"});",
+									"",
+									"pm.test('Returns User not found', function () {",
+									"  const json = pm.response.json();",
+									"  pm.expect(json.success).to.eql(false);",
+									"  pm.expect(json.message).to.eql('User not found');",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "DELETE",
+						"header": [
+							{
+								"key": "Accept",
+								"value": "application/json",
+								"type": "text"
+							}
+						],
+						"url": {
+							"raw": "{{baseUrl}}/api/users/:id",
+							"host": ["{{baseUrl}}"],
+							"path": ["api", "users", ":id"],
+							"variable": [
+								{
+									"key": "id",
+									"value": "999999"
+								}
+							]
+						},
+						"description": "Attempts to delete a non-existent user ID and expects `404`."
+					},
+					"response": []
+				},
+				{
+					"name": "Unknown Route (404)",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Status code is 404', function () {",
+									"  pm.response.to.have.status(404);",
+									"});",
+									"",
+									"pm.test('Returns Route not found', function () {",
+									"  const json = pm.response.json();",
+									"  pm.expect(json.message).to.eql('Route not found');",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "GET",
+						"header": [
+							{
+								"key": "Accept",
+								"value": "application/json",
+								"type": "text"
+							}
+						],
+						"url": {
+							"raw": "{{baseUrl}}/api/unknown-route",
+							"host": ["{{baseUrl}}"],
+							"path": ["api", "unknown-route"]
+						},
+						"description": "Hits an unregistered URL to verify the 404 Not Found middleware."
+					},
+					"response": []
+				}
+			]
+		}
+	]
+}
